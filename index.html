@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Times Tables Trail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board: #2c4a3d;
+    --board-dark: #23392f;
+    --chalk: #f5f3e7;
+    --chalk-dim: #cfd6c9;
+    --yellow: #f4d35e;
+    --blue: #7ec8e3;
+    --green: #8fd9a8;
+    --pink: #ff8fa3;
+    --frame: #8a5a3b;
+    --frame-dark: #6e4630;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    min-height:100vh;
+    background:
+      radial-gradient(ellipse at top, #3a5c4c 0%, var(--board) 55%, var(--board-dark) 100%);
+    font-family:'Nunito',sans-serif;
+    color:var(--chalk);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:24px;
+  }
+
+  .frame{
+    width:100%;
+    max-width:640px;
+    background:var(--frame);
+    background:linear-gradient(180deg,#96684a,var(--frame) 12%, var(--frame) 88%, var(--frame-dark));
+    border-radius:18px;
+    padding:14px;
+    box-shadow:0 20px 50px rgba(0,0,0,.45), inset 0 0 0 3px rgba(0,0,0,.15);
+  }
+
+  .board{
+    background:
+      linear-gradient(180deg, rgba(255,255,255,.03), rgba(0,0,0,.08)),
+      var(--board);
+    border-radius:10px;
+    padding:26px 24px 30px;
+    position:relative;
+    overflow:hidden;
+    box-shadow:inset 0 0 60px rgba(0,0,0,.35);
+  }
+
+  /* subtle chalk dust texture */
+  .board::before{
+    content:"";
+    position:absolute; inset:0;
+    background-image:
+      radial-gradient(1px 1px at 10% 20%, rgba(255,255,255,.06), transparent),
+      radial-gradient(1px 1px at 80% 60%, rgba(255,255,255,.05), transparent),
+      radial-gradient(1px 1px at 40% 85%, rgba(255,255,255,.05), transparent),
+      radial-gradient(1px 1px at 65% 15%, rgba(255,255,255,.05), transparent);
+    pointer-events:none;
+  }
+
+  header{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    margin-bottom:14px;
+    position:relative;
+  }
+  h1{
+    font-family:'Patrick Hand',cursive;
+    font-size:1.7rem;
+    margin:0;
+    letter-spacing:.5px;
+    color:var(--chalk);
+    text-shadow:0 0 8px rgba(245,243,231,.15);
+  }
+  .score{
+    font-family:'Nunito',sans-serif;
+    font-weight:800;
+    font-size:.95rem;
+    color:var(--yellow);
+    white-space:nowrap;
+  }
+
+  .trail-track{
+    height:8px;
+    border-radius:6px;
+    background:rgba(255,255,255,.12);
+    overflow:hidden;
+    margin-bottom:6px;
+  }
+  .trail-fill{
+    height:100%;
+    background:linear-gradient(90deg,var(--blue),var(--green));
+    width:0%;
+    transition:width .35s ease;
+    border-radius:6px;
+  }
+  .q-label{
+    font-size:.8rem;
+    color:var(--chalk-dim);
+    margin-bottom:22px;
+    letter-spacing:.3px;
+  }
+
+  .stage{
+    text-align:center;
+    min-height:400px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+
+  .problem{
+    font-family:'Patrick Hand',cursive;
+    font-size:3.6rem;
+    line-height:1;
+    margin:6px 0 30px;
+    text-shadow:0 0 10px rgba(245,243,231,.12);
+  }
+  .problem .op{
+    color:var(--yellow);
+    margin:0 14px;
+  }
+
+  .options{
+    width:100%;
+    max-width:420px;
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:14px;
+  }
+
+  .opt{
+    font-family:'Nunito',sans-serif;
+    font-weight:800;
+    font-size:1.5rem;
+    color:var(--board-dark);
+    background:var(--chalk);
+    border:none;
+    border-radius:12px;
+    padding:18px 10px;
+    cursor:pointer;
+    position:relative;
+    box-shadow:0 4px 0 rgba(0,0,0,.25), 0 8px 16px rgba(0,0,0,.25);
+    transition:transform .1s ease, box-shadow .1s ease, background .2s ease, color .2s ease;
+  }
+  .opt:hover:not(:disabled){
+    transform:translateY(-2px);
+    box-shadow:0 6px 0 rgba(0,0,0,.25), 0 10px 18px rgba(0,0,0,.3);
+  }
+  .opt:active:not(:disabled){
+    transform:translateY(2px);
+    box-shadow:0 2px 0 rgba(0,0,0,.25);
+  }
+  .opt:disabled{ cursor:default; }
+  .opt .letter{
+    position:absolute;
+    top:6px; left:10px;
+    font-size:.7rem;
+    font-weight:900;
+    color:rgba(44,74,61,.35);
+  }
+
+  .opt.correct{
+    background:var(--green);
+    color:var(--board-dark);
+    box-shadow:0 4px 0 #5fa878, 0 8px 16px rgba(0,0,0,.3);
+    animation:pop .3s ease;
+  }
+  .opt.wrong{
+    background:var(--pink);
+    color:#5a1f2b;
+    box-shadow:0 4px 0 #c66375, 0 8px 16px rgba(0,0,0,.3);
+    animation:shake .35s ease;
+  }
+  .opt.reveal{
+    background:var(--green);
+    color:var(--board-dark);
+    box-shadow:0 4px 0 #5fa878, 0 8px 16px rgba(0,0,0,.3);
+  }
+
+  @keyframes pop{ 0%{transform:scale(1);} 40%{transform:scale(1.08);} 100%{transform:scale(1);} }
+  @keyframes shake{
+    0%,100%{transform:translateX(0);}
+    25%{transform:translateX(-6px);}
+    75%{transform:translateX(6px);}
+  }
+
+  .feedback{
+    min-height:28px;
+    margin-top:20px;
+    font-family:'Patrick Hand',cursive;
+    font-size:1.2rem;
+    color:var(--yellow);
+  }
+
+  .nextbtn{
+    margin-top:14px;
+    font-family:'Nunito',sans-serif;
+    font-weight:800;
+    font-size:.95rem;
+    color:var(--board-dark);
+    background:var(--yellow);
+    border:none;
+    border-radius:10px;
+    padding:10px 26px;
+    cursor:pointer;
+    box-shadow:0 4px 0 #c9a83f;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .2s ease;
+  }
+  .nextbtn.show{ opacity:1; pointer-events:auto; }
+  .nextbtn:active{ transform:translateY(2px); box-shadow:0 2px 0 #c9a83f; }
+
+  /* Final results screen */
+  .results{
+    text-align:center;
+  }
+  .results h2{
+    font-family:'Patrick Hand',cursive;
+    font-size:2.2rem;
+    margin:0 0 6px;
+    color:var(--yellow);
+  }
+  .bigscore{
+    font-size:3.2rem;
+    font-weight:900;
+    margin:14px 0;
+  }
+  .results p{
+    color:var(--chalk-dim);
+    margin:4px 0 24px;
+  }
+  .restartbtn{
+    font-family:'Nunito',sans-serif;
+    font-weight:800;
+    font-size:1rem;
+    color:var(--board-dark);
+    background:var(--blue);
+    border:none;
+    border-radius:10px;
+    padding:12px 30px;
+    cursor:pointer;
+    box-shadow:0 4px 0 #4f9bb8;
+  }
+  .restartbtn:active{ transform:translateY(2px); box-shadow:0 2px 0 #4f9bb8; }
+
+  @media (max-width:420px){
+    .problem{ font-size:2.7rem; }
+    .opt{ font-size:1.25rem; padding:16px 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="board">
+    <header>
+      <h1>✏️ Times Tables Trail</h1>
+      <div class="score" id="scoreDisplay">Score: 0</div>
+    </header>
+    <div class="trail-track"><div class="trail-fill" id="trailFill"></div></div>
+    <div class="q-label" id="qLabel">Question 1 of 100</div>
+
+    <div class="stage" id="stage"></div>
+  </div>
+</div>
+
+<script>
+const questions = [{"num": 1, "a": 4, "b": 6, "options": [24, 18, 14, 22], "answer": "A"}, {"num": 2, "a": 12, "b": 1, "options": [11, 12, 13, 24], "answer": "B"}, {"num": 3, "a": 8, "b": 9, "options": [80, 62, 63, 72], "answer": "D"}, {"num": 4, "a": 5, "b": 4, "options": [20, 15, 16, 24], "answer": "A"}, {"num": 5, "a": 6, "b": 1, "options": [12, 7, 8, 6], "answer": "D"}, {"num": 6, "a": 12, "b": 9, "options": [99, 108, 106, 117], "answer": "B"}, {"num": 7, "a": 7, "b": 7, "options": [59, 49, 39, 48], "answer": "B"}, {"num": 8, "a": 6, "b": 5, "options": [40, 31, 20, 30], "answer": "D"}, {"num": 9, "a": 10, "b": 8, "options": [70, 82, 80, 72], "answer": "C"}, {"num": 10, "a": 4, "b": 4, "options": [16, 12, 6, 20], "answer": "A"}, {"num": 11, "a": 9, "b": 12, "options": [96, 108, 118, 117], "answer": "B"}, {"num": 12, "a": 6, "b": 7, "options": [44, 35, 42, 43], "answer": "C"}, {"num": 13, "a": 6, "b": 8, "options": [42, 54, 48, 40], "answer": "C"}, {"num": 14, "a": 4, "b": 7, "options": [24, 28, 32, 27], "answer": "B"}, {"num": 15, "a": 11, "b": 9, "options": [99, 88, 110, 108], "answer": "A"}, {"num": 16, "a": 3, "b": 7, "options": [21, 18, 31, 14], "answer": "A"}, {"num": 17, "a": 12, "b": 5, "options": [60, 72, 59, 70], "answer": "A"}, {"num": 18, "a": 7, "b": 1, "options": [7, 5, 8, 9], "answer": "A"}, {"num": 19, "a": 8, "b": 3, "options": [16, 24, 21, 25], "answer": "B"}, {"num": 20, "a": 4, "b": 3, "options": [12, 14, 9, 15], "answer": "A"}, {"num": 21, "a": 11, "b": 8, "options": [80, 98, 88, 77], "answer": "C"}, {"num": 22, "a": 1, "b": 2, "options": [3, 1, 4, 2], "answer": "D"}, {"num": 23, "a": 7, "b": 3, "options": [21, 23, 28, 24], "answer": "A"}, {"num": 24, "a": 9, "b": 1, "options": [18, 8, 10, 9], "answer": "D"}, {"num": 25, "a": 3, "b": 9, "options": [24, 27, 36, 28], "answer": "B"}, {"num": 26, "a": 11, "b": 1, "options": [12, 10, 9, 11], "answer": "D"}, {"num": 27, "a": 12, "b": 2, "options": [36, 23, 24, 22], "answer": "C"}, {"num": 28, "a": 9, "b": 7, "options": [56, 65, 63, 73], "answer": "C"}, {"num": 29, "a": 10, "b": 12, "options": [110, 130, 120, 132], "answer": "C"}, {"num": 30, "a": 2, "b": 7, "options": [21, 12, 15, 14], "answer": "D"}, {"num": 31, "a": 11, "b": 2, "options": [32, 22, 20, 12], "answer": "B"}, {"num": 32, "a": 9, "b": 11, "options": [99, 97, 88, 89], "answer": "A"}, {"num": 33, "a": 5, "b": 9, "options": [55, 50, 45, 54], "answer": "C"}, {"num": 34, "a": 11, "b": 7, "options": [67, 77, 84, 66], "answer": "B"}, {"num": 35, "a": 7, "b": 10, "options": [72, 80, 69, 70], "answer": "D"}, {"num": 36, "a": 2, "b": 5, "options": [10, 5, 12, 8], "answer": "A"}, {"num": 37, "a": 6, "b": 6, "options": [42, 36, 35, 46], "answer": "B"}, {"num": 38, "a": 6, "b": 2, "options": [2, 18, 14, 12], "answer": "D"}, {"num": 39, "a": 6, "b": 12, "options": [84, 70, 71, 72], "answer": "D"}, {"num": 40, "a": 6, "b": 4, "options": [30, 24, 26, 28], "answer": "B"}, {"num": 41, "a": 10, "b": 3, "options": [27, 30, 40, 31], "answer": "B"}, {"num": 42, "a": 11, "b": 4, "options": [34, 40, 33, 44], "answer": "D"}, {"num": 43, "a": 4, "b": 1, "options": [5, 6, 4, 3], "answer": "C"}, {"num": 44, "a": 10, "b": 6, "options": [66, 70, 60, 50], "answer": "C"}, {"num": 45, "a": 1, "b": 5, "options": [3, 5, 10, 6], "answer": "B"}, {"num": 46, "a": 11, "b": 11, "options": [121, 122, 110, 132], "answer": "A"}, {"num": 47, "a": 3, "b": 2, "options": [3, 4, 6, 5], "answer": "C"}, {"num": 48, "a": 11, "b": 3, "options": [31, 30, 33, 36], "answer": "C"}, {"num": 49, "a": 1, "b": 3, "options": [5, 2, 3, 1], "answer": "C"}, {"num": 50, "a": 11, "b": 12, "options": [121, 120, 122, 132], "answer": "D"}, {"num": 51, "a": 1, "b": 4, "options": [8, 3, 4, 2], "answer": "C"}, {"num": 52, "a": 5, "b": 5, "options": [23, 25, 30, 15], "answer": "B"}, {"num": 53, "a": 5, "b": 2, "options": [12, 15, 8, 10], "answer": "D"}, {"num": 54, "a": 8, "b": 5, "options": [32, 35, 40, 42], "answer": "C"}, {"num": 55, "a": 9, "b": 9, "options": [81, 91, 90, 72], "answer": "A"}, {"num": 56, "a": 2, "b": 3, "options": [6, 3, 7, 9], "answer": "A"}, {"num": 57, "a": 11, "b": 6, "options": [72, 64, 66, 76], "answer": "C"}, {"num": 58, "a": 9, "b": 3, "options": [36, 37, 24, 27], "answer": "D"}, {"num": 59, "a": 4, "b": 5, "options": [15, 20, 16, 18], "answer": "B"}, {"num": 60, "a": 2, "b": 6, "options": [10, 6, 12, 14], "answer": "C"}, {"num": 61, "a": 7, "b": 11, "options": [67, 77, 84, 70], "answer": "B"}, {"num": 62, "a": 7, "b": 5, "options": [36, 35, 40, 30], "answer": "B"}, {"num": 63, "a": 9, "b": 10, "options": [99, 90, 92, 100], "answer": "B"}, {"num": 64, "a": 3, "b": 8, "options": [27, 24, 22, 21], "answer": "B"}, {"num": 65, "a": 2, "b": 10, "options": [18, 20, 22, 10], "answer": "B"}, {"num": 66, "a": 1, "b": 10, "options": [9, 11, 12, 10], "answer": "D"}, {"num": 67, "a": 3, "b": 11, "options": [36, 44, 35, 33], "answer": "D"}, {"num": 68, "a": 12, "b": 6, "options": [78, 62, 72, 74], "answer": "C"}, {"num": 69, "a": 9, "b": 4, "options": [40, 35, 36, 37], "answer": "C"}, {"num": 70, "a": 4, "b": 12, "options": [48, 60, 49, 50], "answer": "A"}, {"num": 71, "a": 10, "b": 5, "options": [40, 50, 60, 48], "answer": "B"}, {"num": 72, "a": 8, "b": 1, "options": [9, 8, 16, 7], "answer": "B"}, {"num": 73, "a": 8, "b": 11, "options": [88, 77, 78, 96], "answer": "A"}, {"num": 74, "a": 12, "b": 4, "options": [52, 36, 48, 44], "answer": "C"}, {"num": 75, "a": 8, "b": 7, "options": [58, 56, 54, 64], "answer": "B"}, {"num": 76, "a": 9, "b": 5, "options": [45, 55, 54, 44], "answer": "A"}, {"num": 77, "a": 8, "b": 2, "options": [16, 18, 15, 14], "answer": "A"}, {"num": 78, "a": 10, "b": 9, "options": [99, 90, 88, 100], "answer": "B"}, {"num": 79, "a": 8, "b": 4, "options": [34, 32, 40, 31], "answer": "B"}, {"num": 80, "a": 3, "b": 6, "options": [12, 15, 18, 24], "answer": "C"}, {"num": 81, "a": 8, "b": 12, "options": [96, 88, 84, 98], "answer": "A"}, {"num": 82, "a": 12, "b": 3, "options": [36, 35, 26, 33], "answer": "A"}, {"num": 83, "a": 3, "b": 1, "options": [3, 1, 2, 4], "answer": "A"}, {"num": 84, "a": 7, "b": 2, "options": [7, 14, 12, 16], "answer": "B"}, {"num": 85, "a": 4, "b": 11, "options": [46, 42, 54, 44], "answer": "D"}, {"num": 86, "a": 7, "b": 8, "options": [66, 56, 63, 64], "answer": "B"}, {"num": 87, "a": 7, "b": 9, "options": [70, 73, 63, 56], "answer": "C"}, {"num": 88, "a": 4, "b": 2, "options": [10, 18, 8, 12], "answer": "C"}, {"num": 89, "a": 12, "b": 10, "options": [119, 121, 110, 120], "answer": "D"}, {"num": 90, "a": 1, "b": 11, "options": [12, 11, 22, 10], "answer": "B"}, {"num": 91, "a": 9, "b": 6, "options": [54, 52, 45, 64], "answer": "A"}, {"num": 92, "a": 2, "b": 4, "options": [10, 4, 8, 12], "answer": "C"}, {"num": 93, "a": 6, "b": 9, "options": [56, 44, 60, 54], "answer": "D"}, {"num": 94, "a": 5, "b": 11, "options": [44, 55, 53, 56], "answer": "B"}, {"num": 95, "a": 8, "b": 10, "options": [80, 70, 72, 88], "answer": "A"}, {"num": 96, "a": 1, "b": 6, "options": [8, 12, 6, 7], "answer": "C"}, {"num": 97, "a": 3, "b": 10, "options": [20, 40, 33, 30], "answer": "D"}, {"num": 98, "a": 7, "b": 6, "options": [44, 32, 49, 42], "answer": "D"}, {"num": 99, "a": 4, "b": 9, "options": [37, 36, 27, 46], "answer": "B"}, {"num": 100, "a": 4, "b": 10, "options": [30, 40, 36, 42], "answer": "B"}];
+
+let current = 0;
+let score = 0;
+let answered = false;
+
+const stage = document.getElementById('stage');
+const scoreDisplay = document.getElementById('scoreDisplay');
+const trailFill = document.getElementById('trailFill');
+const qLabel = document.getElementById('qLabel');
+const letters = ['A','B','C','D'];
+
+function updateHeader(){
+  scoreDisplay.textContent = 'Score: ' + score;
+  trailFill.style.width = (current/questions.length*100) + '%';
+  qLabel.textContent = 'Question ' + (current+1) + ' of ' + questions.length;
+}
+
+function renderQuestion(){
+  answered = false;
+  const q = questions[current];
+  updateHeader();
+
+  stage.innerHTML = `
+    <div class="problem">${q.a}<span class="op">×</span>${q.b}<span class="op">=</span>?</div>
+    <div class="options" id="optionsRow"></div>
+    <div class="feedback" id="feedback"></div>
+    <button class="nextbtn" id="nextBtn">${current === questions.length-1 ? 'See results →' : 'Next question →'}</button>
+  `;
+
+  const optionsRow = document.getElementById('optionsRow');
+  q.options.forEach((val, i)=>{
+    const letter = letters[i];
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.innerHTML = `<span class="letter">${letter}</span>${val}`;
+    btn.addEventListener('click', ()=> handleAnswer(letter, btn));
+    optionsRow.appendChild(btn);
+  });
+
+  document.getElementById('nextBtn').addEventListener('click', nextQuestion);
+}
+
+function handleAnswer(letter, btn){
+  if(answered) return;
+  answered = true;
+  const q = questions[current];
+  const allBtns = document.querySelectorAll('.opt');
+  const feedback = document.getElementById('feedback');
+
+  allBtns.forEach(b=> b.disabled = true);
+
+  if(letter === q.answer){
+    btn.classList.add('correct');
+    score++;
+    feedback.textContent = 'Great job! That\'s correct! 🌟';
+  } else {
+    btn.classList.add('wrong');
+    feedback.textContent = 'Not quite — the right answer is highlighted.';
+    allBtns.forEach(b=>{
+      if(b.textContent.trim().endsWith(String(q.options[letters.indexOf(q.answer)]))){}
+    });
+    // reveal correct
+    allBtns.forEach((b,i)=>{
+      if(letters[i] === q.answer) b.classList.add('reveal');
+    });
+  }
+  updateHeader();
+  document.getElementById('nextBtn').classList.add('show');
+}
+
+function nextQuestion(){
+  current++;
+  if(current >= questions.length){
+    renderResults();
+  } else {
+    renderQuestion();
+  }
+}
+
+function renderResults(){
+  trailFill.style.width = '100%';
+  qLabel.textContent = 'All done!';
+  const pct = Math.round(score/questions.length*100);
+  let msg;
+  if(pct === 100) msg = "Perfect score! You're a multiplication master! 🏆";
+  else if(pct >= 80) msg = "Excellent work! You really know your times tables! 🌟";
+  else if(pct >= 60) msg = "Nice job! A little more practice and you'll master it! 💪";
+  else msg = "Good try! Keep practicing your times tables! 📚";
+
+  stage.innerHTML = `
+    <div class="results">
+      <h2>Quiz Complete!</h2>
+      <div class="bigscore">${score} / ${questions.length}</div>
+      <p>${pct}% correct — ${msg}</p>
+      <button class="restartbtn" id="restartBtn">Play again</button>
+    </div>
+  `;
+  document.getElementById('restartBtn').addEventListener('click', ()=>{
+    current = 0;
+    score = 0;
+    renderQuestion();
+  });
+}
+
+renderQuestion();
+</script>
+</body>
+</html>
