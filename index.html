@@ -287,6 +287,50 @@
     .problem{ font-size:2.7rem; }
     .opt{ font-size:1.25rem; padding:16px 8px; }
   }
+  .br-wrap{
+    text-align:center;
+  }
+  .br-hud{
+    display:flex;
+    justify-content:space-between;
+    max-width:440px;
+    margin:0 auto 8px;
+    font-family:'Nunito',sans-serif;
+    font-weight:800;
+    color:var(--yellow);
+    font-size:.95rem;
+  }
+  #brCanvas{
+    background:linear-gradient(180deg,#8ed1f2 0%,#cdeaf7 65%,#dff0c8 100%);
+    border-radius:14px;
+    display:block;
+    margin:0 auto;
+    touch-action:manipulation;
+    box-shadow:0 10px 24px rgba(0,0,0,.4), inset 0 0 0 4px rgba(255,255,255,.25);
+  }
+  .br-controls{
+    margin-top:14px;
+  }
+  .br-jumpbtn{
+    font-family:'Nunito',sans-serif;
+    font-weight:900;
+    font-size:1rem;
+    background:var(--yellow);
+    color:var(--board-dark);
+    border:none;
+    border-radius:12px;
+    padding:12px 34px;
+    cursor:pointer;
+    box-shadow:0 4px 0 #c9a83f;
+    user-select:none;
+  }
+  .br-jumpbtn:active{ transform:translateY(2px); box-shadow:0 2px 0 #c9a83f; }
+  .br-hint{
+    margin-top:8px;
+    font-family:'Patrick Hand',cursive;
+    color:var(--chalk-dim);
+    font-size:.9rem;
+  }
 </style>
 </head>
 <body>
@@ -412,6 +456,7 @@ function renderResults(){
       <div class="bigscore">${score} / ${questions.length}</div>
       <p>${pct}% correct — ${msg}</p>
       <button class="restartbtn" id="restartBtn">Play again</button>
+      <button class="nextbtn show" id="bonusBtn" style="margin-top:12px;">🧱 Play Bonus Block Runner!</button>
     </div>
   `;
   document.getElementById('restartBtn').addEventListener('click', ()=>{
@@ -419,6 +464,236 @@ function renderResults(){
     score = 0;
     renderQuestion();
   });
+  document.getElementById('bonusBtn').addEventListener('click', renderBlockRunner);
+}
+
+// ---------- Bonus Mini-Game: Block Runner (Roblox-obby style) ----------
+let brAnimId = null;
+
+function renderBlockRunner(){
+  if(brAnimId) cancelAnimationFrame(brAnimId);
+
+  stage.innerHTML = `
+    <div class="br-wrap">
+      <div class="br-hud">
+        <span id="brScoreHud">Score: 0</span>
+        <span id="brCoinsHud">Coins: 0</span>
+      </div>
+      <canvas id="brCanvas" width="440" height="260"></canvas>
+      <div class="br-controls">
+        <button class="br-jumpbtn" id="brJumpBtn">JUMP ⬆️</button>
+      </div>
+      <div class="br-hint">Tap JUMP, tap the game, or press Space to hop over the blocks!</div>
+    </div>
+  `;
+
+  const canvas = document.getElementById('brCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const groundY = H - 40;
+
+  const player = {
+    x: 50, y: groundY - 34, w: 34, h: 34,
+    vy: 0, onGround: true,
+    color: '#ff8f4d', color2: '#ffb37a'
+  };
+
+  const GRAVITY = 0.9;
+  const JUMP_V = -13;
+
+  let obstacles = [];
+  let coins = [];
+  let speed = 4.2;
+  let frame = 0;
+  let distanceScore = 0;
+  let coinScore = 0;
+  let gameOver = false;
+  let started = false;
+
+  function jump(){
+    if(!started){ started = true; }
+    if(gameOver){ resetGame(); return; }
+    if(player.onGround){
+      player.vy = JUMP_V;
+      player.onGround = false;
+    }
+  }
+
+  function resetGame(){
+    obstacles = [];
+    coins = [];
+    speed = 4.2;
+    frame = 0;
+    distanceScore = 0;
+    coinScore = 0;
+    gameOver = false;
+    started = true;
+    player.y = groundY - player.h;
+    player.vy = 0;
+    player.onGround = true;
+    loop();
+  }
+
+  function spawnObstacle(){
+    const height = 28 + Math.random()*30;
+    obstacles.push({ x: W + 20, y: groundY - height, w: 26, h: height });
+  }
+  function spawnCoin(){
+    const y = groundY - 40 - Math.random()*70;
+    coins.push({ x: W + 20, y: y, r: 10, taken:false });
+  }
+
+  function drawBlockyGround(){
+    ctx.fillStyle = '#6fbf5e';
+    ctx.fillRect(0, groundY, W, H-groundY);
+    ctx.fillStyle = '#579c49';
+    for(let i=0;i<W;i+=28){
+      ctx.fillRect((i - (frame*speed)%28), groundY, 20, 6);
+    }
+  }
+
+  function drawPlayer(){
+    ctx.fillStyle = player.color2;
+    ctx.fillRect(player.x-2, player.y-2, player.w+4, player.h+4);
+    ctx.fillStyle = player.color;
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    // simple face
+    ctx.fillStyle = '#2c4a3d';
+    ctx.fillRect(player.x+8, player.y+10, 5, 5);
+    ctx.fillRect(player.x+21, player.y+10, 5, 5);
+    ctx.fillRect(player.x+10, player.y+22, 14, 4);
+  }
+
+  function drawObstacle(o){
+    ctx.fillStyle = '#8a5a3b';
+    ctx.fillRect(o.x, o.y, o.w, o.h);
+    ctx.fillStyle = '#6e4630';
+    ctx.fillRect(o.x, o.y, o.w, 6);
+  }
+
+  function drawCoin(c){
+    ctx.beginPath();
+    ctx.fillStyle = '#f4d35e';
+    ctx.arc(c.x, c.y, c.r, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = '#c9a83f';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+
+  function rectsOverlap(a, b){
+    return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y;
+  }
+
+  function update(){
+    frame++;
+    if(frame % Math.max(40, Math.floor(90 - speed*6)) === 0) spawnObstacle();
+    if(frame % 75 === 0 && Math.random() < 0.7) spawnCoin();
+
+    // physics
+    player.vy += GRAVITY;
+    player.y += player.vy;
+    if(player.y >= groundY - player.h){
+      player.y = groundY - player.h;
+      player.vy = 0;
+      player.onGround = true;
+    }
+
+    obstacles.forEach(o => o.x -= speed);
+    coins.forEach(c => c.x -= speed);
+    obstacles = obstacles.filter(o => o.x + o.w > 0);
+    coins = coins.filter(c => c.x + c.r > 0 && !c.taken);
+
+    // collisions
+    for(const o of obstacles){
+      if(rectsOverlap(player, o)){
+        gameOver = true;
+      }
+    }
+    for(const c of coins){
+      const dx = (player.x+player.w/2) - c.x;
+      const dy = (player.y+player.h/2) - c.y;
+      if(!c.taken && Math.sqrt(dx*dx+dy*dy) < c.r + player.w/2){
+        c.taken = true;
+        coinScore += 5;
+      }
+    }
+
+    distanceScore += 1;
+    speed += 0.0025;
+
+    document.getElementById('brScoreHud').textContent = 'Score: ' + (Math.floor(distanceScore/5) + coinScore);
+    document.getElementById('brCoinsHud').textContent = 'Coins: ' + Math.floor(coinScore/5);
+  }
+
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    // sky gradient already via CSS background; add simple clouds
+    ctx.fillStyle = 'rgba(255,255,255,.8)';
+    ctx.beginPath(); ctx.arc(80, 50, 14, 0, Math.PI*2); ctx.arc(96,50,18,0,Math.PI*2); ctx.arc(64,50,10,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(320, 35, 12, 0, Math.PI*2); ctx.arc(334,35,15,0,Math.PI*2); ctx.fill();
+
+    drawBlockyGround();
+    obstacles.forEach(drawObstacle);
+    coins.forEach(drawCoin);
+    drawPlayer();
+
+    if(!started){
+      ctx.fillStyle = 'rgba(0,0,0,.35)';
+      ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = '#fff';
+      ctx.font = '600 18px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Tap JUMP to start!', W/2, H/2);
+    }
+
+    if(gameOver){
+      ctx.fillStyle = 'rgba(0,0,0,.55)';
+      ctx.fillRect(0,0,W,H);
+      ctx.fillStyle = '#f4d35e';
+      ctx.font = '800 20px Nunito, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('Game Over!', W/2, H/2 - 14);
+      ctx.fillStyle = '#fff';
+      ctx.font = '600 16px Nunito, sans-serif';
+      ctx.fillText('Score: ' + (Math.floor(distanceScore/5) + coinScore), W/2, H/2 + 12);
+      ctx.font = '500 13px Nunito, sans-serif';
+      ctx.fillText('Tap JUMP to try again', W/2, H/2 + 34);
+    }
+  }
+
+  function loop(){
+    if(started && !gameOver) update();
+    draw();
+    if(!gameOver || !started){
+      brAnimId = requestAnimationFrame(loop);
+    } else {
+      draw();
+    }
+  }
+
+  document.getElementById('brJumpBtn').addEventListener('click', jump);
+  canvas.addEventListener('click', jump);
+  canvas.addEventListener('touchstart', (e)=>{ e.preventDefault(); jump(); });
+  if(window.brKeyHandler){ window.removeEventListener('keydown', window.brKeyHandler); }
+  window.brKeyHandler = function(e){
+    if(e.code === 'Space'){ e.preventDefault(); jump(); }
+  };
+  window.addEventListener('keydown', window.brKeyHandler);
+
+  // add a way back to quiz results
+  const hint = document.querySelector('.br-hint');
+  const backBtn = document.createElement('button');
+  backBtn.className = 'restartbtn';
+  backBtn.style.marginTop = '14px';
+  backBtn.textContent = '← Back to quiz results';
+  backBtn.addEventListener('click', ()=>{
+    if(brAnimId) cancelAnimationFrame(brAnimId);
+    renderResults();
+  });
+  document.querySelector('.br-wrap').appendChild(backBtn);
+
+  loop();
 }
 
 renderQuestion();
